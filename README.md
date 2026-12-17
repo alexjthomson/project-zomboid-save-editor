@@ -209,9 +209,9 @@ sub-path.
 
 ## Limitations
 
-* Supports **world versions 249, 250 and 251** (Build 42), each checked against
+* Supports **world versions 249 through 253** (Build 42), each checked against
   the game's source. Older versions back to 219 are parsed with a warning;
-  anything newer than 251 disables editing rather than guessing.
+  anything newer than 253 disables editing rather than guessing.
 * Every character is round-tripped when the file is opened. One that does not
   reproduce its original bytes exactly cannot be edited and is written back
   unchanged.

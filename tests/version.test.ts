@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import initSqlJs from 'sql.js';
 import { getVersionSupport } from '../src/save/SaveVersion';
 import { PlayersDatabase } from '../src/save/PlayersDatabase';
-import { parsePlayerBlob, tracePlayerBlob } from '../src/save/PlayerBlobCodec';
+import { parsePlayerBlob, serializePlayerBlob, tracePlayerBlob } from '../src/save/PlayerBlobCodec';
 import type { TraceNode } from '../src/save/BinaryWriter';
 import { revivePlayer } from '../src/save/ops/health';
 import { EditorState } from '../src/ui/state';
@@ -10,13 +10,13 @@ import { locateWasm, openSampleDatabase } from './helpers';
 
 describe('getVersionSupport', () => {
     it('fully supports every version checked against source', () => {
-        for (const version of [249, 250, 251]) {
+        for (const version of [249, 250, 251, 252, 253]) {
             expect(getVersionSupport(version).level).toBe('full');
         }
     });
 
     it('refuses versions newer than anything verified', () => {
-        expect(getVersionSupport(252).level).toBe('unsupported');
+        expect(getVersionSupport(254).level).toBe('unsupported');
     });
 
     it('still handles older versions as before', () => {
@@ -140,5 +140,24 @@ describe('world version 251 single-player save', () => {
         reopened.close();
         expect(record.isDead).toBe(true);
         expect(Array.from(record.data)).toEqual(Array.from(data));
+    });
+});
+
+describe('world version 253 extra info flags', () => {
+    it('reads and writes the PlayerCheats block that replaced the extra info byte', async () => {
+        const sample = await sampleBlob();
+        const player = parsePlayerBlob(sample.data, 249);
+        expect(player.extraInfoCheats).toBeNull();
+
+        // IsoPlayer.save (build 253) writes int32 count + one byte per cheat where 249 wrote one byte.
+        const blob253 = serializePlayerBlob({ ...player, extraInfoCheats: { cheats: [0, 3] } }, 253);
+        expect(blob253.length).toBe(sample.data.length - 1 + 4 + 2);
+
+        const parsed = parsePlayerBlob(blob253, 253);
+        expect(parsed.extraInfoCheats).toEqual({ cheats: [0, 3] });
+        expect(parsed.extraInfoFlags).toBeNull();
+        expect(parsed.displayName).toBe(player.displayName);
+        expect(parsed.craftHistory).toEqual(player.craftHistory);
+        expect(Array.from(serializePlayerBlob(parsed))).toEqual(Array.from(blob253));
     });
 });

@@ -23,7 +23,7 @@ export const DERIVED_FROM_WORLD_VERSION = 249;
  * The newest version this editor understands: `IsoWorld.WorldVersion` in the
  * newest build whose source has been checked.
  */
-export const CURRENT_WORLD_VERSION = 251;
+export const CURRENT_WORLD_VERSION = 253;
 
 /**
  * The oldest version this editor will attempt to parse. Older saves use
@@ -44,8 +44,13 @@ export const MIN_SUPPORTED_WORLD_VERSION = 219;
  * `WorldVersion_AttemptedKeyDrop` = 251) are not referenced by any class that
  * takes part in the player BLOB. A real version 251 save also round-trips
  * byte-for-byte.
+ * 252, 253: checked against the version 253 build. They add the only two new
+ * gates: `WorldVersion_ItemCustomColor` (252) gives item header bit 2 a meaning
+ * but no payload (item bodies are opaque here), and
+ * `WorldVersion_AdminExtraInfoFlags` (253) turns the byte after `autoDrink`
+ * into a PlayerCheats block — IsoPlayer.java:1318. Not yet tried on a real save.
  */
-export const FULLY_SUPPORTED_WORLD_VERSIONS: readonly number[] = [249, 250, 251];
+export const FULLY_SUPPORTED_WORLD_VERSIONS: readonly number[] = [249, 250, 251, 252, 253];
 
 export type SupportLevel = 'full' | 'partial' | 'unsupported';
 
@@ -122,4 +127,6 @@ export const VERSION_GATES = {
     thermoWetness: 243,
     /** `Thermoregulator.load` thermalDuration */
     thermoDuration: 249,
+    /** `IsoPlayer.load` extra info flags as a PlayerCheats block — IsoPlayer.java:1318 (build 253) */
+    extraInfoCheats: 253,
 } as const;

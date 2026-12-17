@@ -171,7 +171,7 @@ can only be parsed alongside its row.
 *does* start with a `PLYR` magic and an int32 version, but that is a different
 file and is not what `players.db` stores.)
 
-Current version constant: **251** (`IsoWorld.WorldVersion`, also written by
+Current version constant: **253** (`IsoWorld.WorldVersion`, also written by
 `IsoPlayer.save`). The parser was originally derived from the version **249**
 build, and the source line numbers cited throughout this document are from that
 build.
@@ -198,7 +198,18 @@ build's source:
   zero trailing bytes and re-serializes byte-for-byte, and a character revived
   from it loaded in the game.
 
-Versions above 251 stay disabled. Independently of the version, the editor
+**World versions 252 and 253** were checked against the version 253 build.
+The only `worldVersion` gates newer than 249 in the classes listed above are:
+
+* `>= 252` (`WorldVersion_ItemCustomColor`) in `InventoryItem.load`: item
+  header bit 2 now means "custom color" and still carries no payload. Item
+  bodies are kept as opaque bytes (§6), so nothing changes here.
+* `>= 253` (`WorldVersion_AdminExtraInfoFlags`) in `IsoPlayer.load`
+  (`IsoPlayer.java:1318`): the byte after `autoDrink`, which older builds read
+  and discard, is replaced by `getExtraInfoFlags()`, a `PlayerCheats` block
+  (int32 count, then one cheat ordinal byte each). See field 41 in §5.1.
+
+No real version 253 save has been tried yet. Versions above 253 stay disabled. Independently of the version, the editor
 round-trips every BLOB when a file is opened and disables editing for any
 character that does not reproduce exactly; such a BLOB is written back
 unchanged.
@@ -220,6 +231,7 @@ unchanged.
 | `thermoNodeInsulation` | ≥ 241 | per-node insulation float | `Thermoregulator.load` |
 | `thermoWetness` | ≥ 243 | metabolicRateReal + per-node wind/wetness | `Thermoregulator.load` |
 | `thermoDuration` | ≥ 249 | `thermalDuration` float | `Thermoregulator.load` |
+| `extraInfoCheats` | ≥ 253 | `PlayerCheats` block in place of the `extraInfoFlags` byte | `IsoPlayer.java:1318` (build 253) |
 
 **Asymmetry warning.** Several fields are written unconditionally by `save` but
 read conditionally by `load`. `BodyDamage.saveMainFields` always writes
@@ -290,7 +302,8 @@ The first two bytes are written by `IsoMovingObject.save` but consumed by
 | 38 | `displayName` | string | |
 | 39 | `showTag`, `factionPvp` | 2 × bool | |
 | 40 | `autoDrink` | bool | ≥ 239 |
-| 41 | `extraInfoFlags` | int8 | god mode / ghost / invisible bitfield |
+| 41 | `extraInfoFlags` | int8 | < 253; read and discarded by the game |
+| 41 | `extraInfoCheats` | `PlayerCheats` block | ≥ 253; admin extra info flags (god mode, ghost, ...) |
 | 42 | `hasVehicle` | bool | then `{float32 x, float32 y, int8 seat, bool running}` |
 | 43 | `mechanicsItem` | int32 count, then `{int64, int64}` | |
 | 44 | `fitness` | block | |
