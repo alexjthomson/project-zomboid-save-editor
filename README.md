@@ -1,6 +1,6 @@
 # Project Zomboid Save Editor
 
-A browser-based editor for Project Zomboid's `players.db` save file.
+A browser-based editor for Project Zomboid's `players.db` save file. Find the official hosted version [here](https://alexjthomson.github.io/project-zomboid-save-editor/).
 
 Its purpose is not to expose SQLite columns — it is to **decode, safely modify
 and re-serialize the binary player BLOB** stored inside the database, so that
