@@ -201,6 +201,7 @@ export function diffPlayers(before: PlayerBlob, after: PlayerBlob): FieldChange[
     pushIfChanged(changes, 'zombieKills', 'Zombie kills', before.zombieKills, after.zombieKills);
     pushIfChanged(changes, 'survivorKills', 'Survivor kills', before.survivorKills, after.survivorKills);
     pushIfChanged(changes, 'extraInfoFlags', 'Extra info flags', before.extraInfoFlags, after.extraInfoFlags);
+    pushIfChanged(changes, 'extraInfoCheats', 'Extra info flags', before.extraInfoCheats?.cheats.join(','), after.extraInfoCheats?.cheats.join(','));
 
     for (const key of Object.keys(before.flags) as Array<keyof typeof before.flags>) {
         pushIfChanged(changes, `flags.${key}`, String(key), before.flags[key], after.flags[key]);

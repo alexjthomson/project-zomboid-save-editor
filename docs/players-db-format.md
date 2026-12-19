@@ -86,7 +86,7 @@ CREATE INDEX inpusername ON networkPlayers (username);
 | `name` | `forename + " " + surname`, duplicated from the descriptor inside the BLOB. |
 | `steamid` | Steam ID as text, `0` when Steam is not in use. |
 | `x` / `y` / `z` | Duplicated from the BLOB so the server can locate a player without deserializing. Kept in sync on export. |
-| `wx` / `wy` | `localPlayers` only: chunk coordinates, `floor(x / 8)`. |
+| `wx` / `wy` | `localPlayers` only: chunk coordinates, `floor(x / 8)`. Recomputed on export when the character has moved. |
 | `worldversion` | **Required to parse `data`.** See §4. |
 | `data` | The player BLOB. See §5 onward. |
 | `isDead` | **The authoritative persistent death flag.** See §8. |
@@ -171,8 +171,48 @@ can only be parsed alongside its row.
 *does* start with a `PLYR` magic and an int32 version, but that is a different
 file and is not what `players.db` stores.)
 
-Current version constant: **249** — hard-coded in `IsoPlayer.save`,
-`zombie/characters/IsoPlayer.java:1526`.
+Current version constant: **253** (`IsoWorld.WorldVersion`, also written by
+`IsoPlayer.save`). The parser was originally derived from the version **249**
+build, and the source line numbers cited throughout this document are from that
+build.
+
+**World versions 250 and 251** were then checked against the version 251
+build's source:
+
+* Every `load` method mirrored here (`IsoMovingObject`, `IsoGameCharacter`,
+  `IsoPlayer`, `SurvivorDesc`, `HumanVisual`, `ItemVisual`, `ItemContainer`,
+  `CompressIdenticalItems`, `Stats`, `BodyDamage`, `Thermoregulator`, `XP`,
+  `CharacterTraits`, `Nutrition`, `Fitness`, `PlayerCraftHistory`,
+  `PlayerCheats`, `KahluaTableImpl`) reads the same fields in the same order as
+  §5 and §6 describe, and `CharacterStat.ORDERED_STATS` is unchanged.
+* None of those classes, nor anything else under `zombie/characters`,
+  `zombie/inventory` or `zombie/savefile`, has a `worldVersion >= 250` or
+  `>= 251` branch. The newest gate in the player BLOB is still
+  `Thermoregulator`'s `>= 249`.
+* The two constants the new versions introduced,
+  `WorldVersion_VehicleTowedByID` (250) and `WorldVersion_AttemptedKeyDrop`
+  (251), are not referenced by any of those classes.
+* The death logic in §8 is unchanged: `isDead()`, `calculateOverallHealth()`
+  and the `isDead` column override in `PlayerDB` / `ServerPlayerDB`.
+* A real version 251 single-player save (one `localPlayers` row) parses with
+  zero trailing bytes and re-serializes byte-for-byte, and a character revived
+  from it loaded in the game.
+
+**World versions 252 and 253** were checked against the version 253 build.
+The only `worldVersion` gates newer than 249 in the classes listed above are:
+
+* `>= 252` (`WorldVersion_ItemCustomColor`) in `InventoryItem.load`: item
+  header bit 2 now means "custom color" and still carries no payload. Item
+  bodies are kept as opaque bytes (§6), so nothing changes here.
+* `>= 253` (`WorldVersion_AdminExtraInfoFlags`) in `IsoPlayer.load`
+  (`IsoPlayer.java:1318`): the byte after `autoDrink`, which older builds read
+  and discard, is replaced by `getExtraInfoFlags()`, a `PlayerCheats` block
+  (int32 count, then one cheat ordinal byte each). See field 41 in §5.1.
+
+No real version 253 save has been tried yet. Versions above 253 stay disabled. Independently of the version, the editor
+round-trips every BLOB when a file is opened and disables editing for any
+character that does not reproduce exactly; such a BLOB is written back
+unchanged.
 
 ### 4.1 Version gates in the player BLOB
 
@@ -191,6 +231,7 @@ Current version constant: **249** — hard-coded in `IsoPlayer.save`,
 | `thermoNodeInsulation` | ≥ 241 | per-node insulation float | `Thermoregulator.load` |
 | `thermoWetness` | ≥ 243 | metabolicRateReal + per-node wind/wetness | `Thermoregulator.load` |
 | `thermoDuration` | ≥ 249 | `thermalDuration` float | `Thermoregulator.load` |
+| `extraInfoCheats` | ≥ 253 | `PlayerCheats` block in place of the `extraInfoFlags` byte | `IsoPlayer.java:1318` (build 253) |
 
 **Asymmetry warning.** Several fields are written unconditionally by `save` but
 read conditionally by `load`. `BodyDamage.saveMainFields` always writes
@@ -261,7 +302,8 @@ The first two bytes are written by `IsoMovingObject.save` but consumed by
 | 38 | `displayName` | string | |
 | 39 | `showTag`, `factionPvp` | 2 × bool | |
 | 40 | `autoDrink` | bool | ≥ 239 |
-| 41 | `extraInfoFlags` | int8 | god mode / ghost / invisible bitfield |
+| 41 | `extraInfoFlags` | int8 | < 253; read and discarded by the game |
+| 41 | `extraInfoCheats` | `PlayerCheats` block | ≥ 253; admin extra info flags (god mode, ghost, ...) |
 | 42 | `hasVehicle` | bool | then `{float32 x, float32 y, int8 seat, bool running}` |
 | 43 | `mechanicsItem` | int32 count, then `{int64, int64}` | |
 | 44 | `fitness` | block | |

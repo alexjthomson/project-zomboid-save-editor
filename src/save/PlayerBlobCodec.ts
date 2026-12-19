@@ -185,8 +185,10 @@ export interface PlayerBlob {
     factionPvp: boolean;
     /** worldVersion >= 239 */
     autoDrink: boolean | null;
-    /** `IsoPlayer.getExtraInfoFlags()` bitfield (god mode, ghost, invisible, ...). */
-    extraInfoFlags: number;
+    /** worldVersion < 253: one byte the game reads and discards. */
+    extraInfoFlags: number | null;
+    /** worldVersion >= 253: `IsoPlayer.getExtraInfoFlags()` (admin god mode, ghost, ...) as a PlayerCheats block. */
+    extraInfoCheats: PlayerCheatsData | null;
     vehicle: VehicleData | null;
     mechanicsItem: Array<{ key: bigint; value: bigint }>;
     fitness: FitnessData;
@@ -408,7 +410,8 @@ function readPlayer(reader: BinaryReader, worldVersion: number): PlayerBlob {
     const showTag = reader.bool();
     const factionPvp = reader.bool();
     const autoDrink = worldVersion >= VERSION_GATES.autoDrink ? reader.bool() : null;
-    const extraInfoFlags = reader.int8();
+    const extraInfoCheats = worldVersion >= VERSION_GATES.extraInfoCheats ? readPlayerCheats(reader) : null;
+    const extraInfoFlags = extraInfoCheats ? null : reader.int8();
 
     const vehicle = reader.bool()
         ? {
@@ -496,6 +499,7 @@ function readPlayer(reader: BinaryReader, worldVersion: number): PlayerBlob {
         factionPvp,
         autoDrink,
         extraInfoFlags,
+        extraInfoCheats,
         vehicle,
         mechanicsItem,
         fitness,
@@ -679,7 +683,13 @@ export function serializePlayerBlob(
     if (version >= VERSION_GATES.autoDrink) {
         writer.label('autoDrink', PL, `worldVersion >= ${VERSION_GATES.autoDrink}`).bool(player.autoDrink ?? false);
     }
-    writer.label('extraInfoFlags', PL).int8(player.extraInfoFlags);
+    if (version >= VERSION_GATES.extraInfoCheats) {
+        writer.beginScope('extraInfoCheats', 'PlayerCheats.save', `worldVersion >= ${VERSION_GATES.extraInfoCheats}`);
+        writePlayerCheats(writer, player.extraInfoCheats ?? { cheats: [] });
+        writer.endScope();
+    } else {
+        writer.label('extraInfoFlags', PL).int8(player.extraInfoFlags ?? 0);
+    }
 
     if (player.vehicle) {
         writer.label('hasVehicle', PL).bool(true);
